@@ -1,0 +1,16 @@
+# Gradle / Android
+.gradle/
+build/
+app/build/
+sim/build/
+local.properties
+.idea/
+*.iml
+*.jks
+# Python
+__pycache__/
+server/*.log
+server/__pycache__/
+server/.token
+# Sistema
+.DS_Store
