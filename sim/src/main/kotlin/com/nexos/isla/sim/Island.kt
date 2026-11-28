@@ -64,6 +64,23 @@ fun generateIsland(seed: Long): Array<Array<Tile>> {
     return map
 }
 
+enum class Weather(val label: String) {
+    SUNNY("soleado"),
+    CLOUDY("nublado"),
+    STORM("tormenta"),
+}
+
+enum class Personality(val label: String) {
+    BRAVE("valiente"),
+    CAUTIOUS("precavido"),
+    BALANCED("equilibrado"),
+}
+
+fun personalityFromSeed(seed: Long): Personality {
+    val i = ((seed % 3) + 3) % 3
+    return Personality.entries[i.toInt()]
+}
+
 fun findStart(map: Array<Array<Tile>>): Pos {
     val c = SIZE / 2
     var best = Pos(c, c)

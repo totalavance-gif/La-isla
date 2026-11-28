@@ -35,7 +35,8 @@ class SimTest {
         val g = Game(seed = 7)
         repeat(10 * DAY_TICKS) { g.tick() }
         assertTrue("log: ${g.log.takeLast(3)}", g.alive)
-        assertEquals(11, g.day)
+        // Si escapó en bote, los días se congelan: también vale.
+        if (!g.escaped) assertEquals(11, g.day)
         assertTrue("refugio=${g.shelter}", g.shelter >= 1)
         assertTrue("descubierto=${g.discovered.size}", g.discovered.size > 9)
         assertTrue(g.log.size in 2..LOG_MAX)
@@ -109,5 +110,167 @@ class SimTest {
         val g = Game(seed = 7)
         repeat(15 * DAY_TICKS) { g.tick() }
         assertTrue(g.log.size <= LOG_MAX)
+    }
+
+    @Test
+    fun tormenta_encarece_forrajeo() {
+        val sol = Game(seed = 7, brain = Fixed(Action.FORAGE))
+        sol.energy = 100
+        sol.tick() // -2 forrajear, -3 día
+        assertEquals(95, sol.energy)
+
+        val tor = Game(seed = 7, brain = Fixed(Action.FORAGE))
+        tor.energy = 100
+        tor.weather = Weather.STORM
+        tor.tick() // -5 tormenta, -3 día
+        assertEquals(92, tor.energy)
+    }
+
+    @Test
+    fun tormenta_manda_adentro() {
+        val g = Game(seed = 7)
+        g.weather = Weather.STORM
+        g.hour = 10
+        g.energy = 90
+        g.satiety = 90
+        g.food = 5
+        g.wood = 0
+        val a = ScriptedBrain(Personality.BALANCED).decide(g)
+        assertTrue("acción=$a", a == Action.REST || a == Action.BUILD)
+    }
+
+    @Test
+    fun pescar_en_orilla_da_comida() {
+        val g = Game(seed = 7, brain = Fixed(Action.FISH))
+        var shore: Pos? = null
+        for (y in 0 until SIZE) for (x in 0 until SIZE) {
+            val p = Pos(x, y)
+            if (g.isShore(p)) shore = p
+        }
+        assertTrue(shore != null)
+        assertFalse(g.isShore(g.home))
+        g.pos = shore!!
+        g.food = 0
+        repeat(5) { g.tick() }
+        assertTrue("comida=${g.food}", g.food > 0)
+    }
+
+    @Test
+    fun construccion_termina_en_escape() {
+        val g = Game(seed = 7, brain = Fixed(Action.BUILD))
+        g.wood = 60
+        g.energy = 100
+        g.satiety = 100
+        g.food = 5
+        repeat(6) { g.tick() }
+        assertEquals(3, g.shelter)
+        assertTrue(g.garden && g.campfire && g.boat)
+        assertTrue(g.escaped && g.alive)
+        val d = g.day
+        g.tick()
+        assertEquals(d, g.day)
+    }
+
+    @Test
+    fun huerto_da_comida_al_amanecer() {
+        val g = Game(seed = 7, brain = Fixed(Action.REST))
+        g.garden = true
+        g.food = 0
+        g.hour = 23
+        g.tick()
+        assertEquals(2, g.day)
+        assertEquals(1, g.food)
+    }
+
+    @Test
+    fun fogata_abarata_la_noche() {
+        val fria = Game(seed = 7, brain = Fixed(Action.REST))
+        fria.hour = 22
+        fria.energy = 50
+        fria.tick() // +8 descansar, -6 noche
+        assertEquals(52, fria.energy)
+
+        val tibia = Game(seed = 7, brain = Fixed(Action.REST))
+        tibia.hour = 22
+        tibia.energy = 50
+        tibia.campfire = true
+        tibia.tick() // +8 descansar, -4 noche con fogata
+        assertEquals(54, tibia.energy)
+    }
+
+    @Test
+    fun eventos_ocurren_en_partidas_largas() {
+        var seen = 0
+        for (seed in 1L..60L) {
+            val g = Game(seed = seed)
+            repeat(3 * DAY_TICKS) { g.tick() }
+            seen += g.eventsSeen()
+        }
+        assertTrue("eventos=$seen", seen > 0)
+    }
+
+    @Test
+    fun personalidades_difieren_de_noche() {
+        fun estado(p: Personality): Game {
+            val g = Game(seed = 7, personality = p)
+            g.hour = 23
+            g.energy = 100
+            g.satiety = 90
+            g.food = 5
+            g.shelter = 3
+            g.garden = true
+            g.campfire = true
+            g.boat = true
+            return g
+        }
+        val valiente = ScriptedBrain(Personality.BRAVE).decide(estado(Personality.BRAVE))
+        assertEquals(Action.EXPLORE, valiente)
+        val precavido = ScriptedBrain(Personality.CAUTIOUS).decide(estado(Personality.CAUTIOUS))
+        assertEquals(Action.FORAGE, precavido)
+    }
+
+    @Test
+    fun guardar_y_cargar_conserva_estado() {
+        val g = Game(seed = 42)
+        repeat(2 * DAY_TICKS + 5) { g.tick() }
+        val h = gameFromSave(g.toSave())
+        assertEquals(g.seed, h.seed)
+        assertEquals(g.personality, h.personality)
+        assertEquals(g.pos, h.pos)
+        assertEquals(g.day, h.day)
+        assertEquals(g.hour, h.hour)
+        assertEquals(g.weather, h.weather)
+        assertEquals(g.hp, h.hp)
+        assertEquals(g.satiety, h.satiety)
+        assertEquals(g.energy, h.energy)
+        assertEquals(g.wood, h.wood)
+        assertEquals(g.food, h.food)
+        assertEquals(g.shelter, h.shelter)
+        assertEquals(g.garden, h.garden)
+        assertEquals(g.campfire, h.campfire)
+        assertEquals(g.boat, h.boat)
+        assertEquals(g.escaped, h.escaped)
+        assertEquals(g.alive, h.alive)
+        assertEquals(g.cause, h.cause)
+        assertEquals(g.lastAction, h.lastAction)
+        assertEquals(g.eventsSeen(), h.eventsSeen())
+        assertEquals(g.discovered, h.discovered)
+        assertEquals(g.log.toList(), h.log.toList())
+        val d = h.day
+        h.tick()
+        assertTrue(h.day >= d)
+    }
+
+    @Test
+    fun plan_brain_usa_plan_y_luego_fallback() {
+        val b = PlanBrain(Fixed(Action.REST), listOf(Action.EAT, Action.EAT))
+        val g = Game(seed = 7)
+        assertEquals(2, b.remaining())
+        assertEquals(Action.EAT, b.decide(g))
+        assertEquals(Action.EAT, b.decide(g))
+        assertEquals(0, b.remaining())
+        assertEquals(Action.REST, b.decide(g))
+        b.setPlan(listOf(Action.SLEEP))
+        assertEquals(Action.SLEEP, b.decide(g))
     }
 }
