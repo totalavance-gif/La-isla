@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +61,7 @@ import com.nexos.isla.sim.Tile
 import com.nexos.isla.sim.Weather
 import com.nexos.isla.sim.gameFromSave
 import com.nexos.isla.sim.isNight
+import com.nexos.isla.sim.toSave
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

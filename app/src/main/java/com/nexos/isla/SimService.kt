@@ -9,6 +9,7 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.nexos.isla.sim.Game
 import com.nexos.isla.sim.gameFromSave
+import com.nexos.isla.sim.toSave
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
